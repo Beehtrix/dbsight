@@ -475,11 +475,12 @@ def _pk_candidate_index(t: Table) -> Index | None:
 
 def _pk_suggestion(ctx: Context, t: Table) -> str:
     """Runnable SQL that gives ``t`` a primary key: promote a unique NOT NULL
-    column set (on PostgreSQL, using its index), else a NOT NULL ``id`` column,
-    else add a surrogate ``id``."""
+    column set (on PostgreSQL, using its index unless the index already backs a
+    UNIQUE constraint, which ``USING INDEX`` rejects), else a NOT NULL ``id``
+    column, else add a surrogate ``id``."""
     ix = _pk_candidate_index(t)
     if ix is not None:
-        if ctx.dialect == "postgresql" and ix.name:
+        if ctx.dialect == "postgresql" and ix.name and not ix.duplicates_constraint:
             return f"ALTER TABLE {ctx.q(t.id)} ADD PRIMARY KEY USING INDEX {ctx.q(ix.name)};"
         cols = ", ".join(ctx.q(c) for c in ix.columns)
         return f"ALTER TABLE {ctx.q(t.id)} ADD PRIMARY KEY ({cols});"
@@ -508,8 +509,13 @@ def _pk_suggestion(ctx: Context, t: Table) -> str:
         coldef = "bigint IDENTITY(1,1) PRIMARY KEY"
     else:
         coldef = "bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY"
-    return ("-- if a natural key is preferred, check it for duplicates first\n"
-            f"ALTER TABLE {ctx.q(t.id)} ADD COLUMN {ctx.q('id')} {coldef};")
+    notes = "-- if a natural key is preferred, check it for duplicates first"
+    if ctx.dialect == "postgresql":
+        # Adding an identity column rewrites the whole table, under an ACCESS
+        # EXCLUSIVE lock, so on a big table this is a maintenance-window change.
+        notes += ("\n-- adding an identity column rewrites the table under an ACCESS "
+                  "EXCLUSIVE lock; on a big table, schedule it")
+    return f"{notes}\nALTER TABLE {ctx.q(t.id)} ADD COLUMN {ctx.q('id')} {coldef};"
 
 
 def rule_no_primary_key(ctx: Context) -> Iterable[Finding]:
