@@ -48,7 +48,7 @@ Cada achado vem com uma explicação e, quando possível, o SQL para corrigir.
 - ⚙️ **Configuração do projeto**: limites, regras ignoradas (no geral, por tabela ou um achado pelo id) e opções padrão em `dbsight.toml` ou `pyproject.toml`; os relatórios sempre listam o que foi ignorado. Veja [Configuração](#configuração-dbsighttoml).
 - 🔀 **Diff de schema**: `dbsight diff` mostra o que uma migration adicionou, removeu ou alterou, e quais achados ela trouxe ou resolveu, em texto, comentário de PR em Markdown ou JSON.
 - 🔁 **Exportações**: Mermaid (renderiza no GitHub), Graphviz DOT, JSON, Markdown.
-- 🔒 **Somente leitura**: lê apenas os metadados do catálogo. Seus dados nunca são lidos (exceto a contagem de linhas opcional no SQLite) e nunca saem da sua máquina.
+- 🔒 **Somente leitura, garantido**: lê apenas os metadados do catálogo, em transações somente leitura. Seus dados nunca são lidos (exceto a contagem de linhas opcional no SQLite) e nunca saem da sua máquina.
 - 🗄️ **Qualquer banco suportado pelo SQLAlchemy**: testado no CI com PostgreSQL, MySQL e SQLite; SQL Server, Oracle, MariaDB e outros devem funcionar pelos seus dialetos do SQLAlchemy (relatos são bem-vindos!).
 
 ## Começo rápido
@@ -535,7 +535,13 @@ Como a comparação funciona:
 - As definições das views vêm do catálogo (`pg_get_viewdef`, `information_schema.VIEWS`,
   `sqlite_master`). Para descobrir o que uma view do SQLite lê, o dbsight a compila num banco separado em
   memória, com as mesmas tabelas e nenhuma linha; a view nunca é executada sobre os seus dados.
-- Ele nunca escreve no banco. Mesmo assim, a boa prática é usar um **usuário somente leitura**.
+- Ele **nunca escreve no banco, e garante isso**: no PostgreSQL toda transação começa com
+  `SET TRANSACTION READ ONLY` (poolers de conexão como Supavisor e PgBouncer descartam configurações de sessão como
+  `default_transaction_read_only`, mas essa eles mantêm), no MySQL e no MariaDB a sessão fica
+  `READ ONLY`, e o SQLite roda com `PRAGMA query_only`. Se não dá para confirmar que a conexão é somente leitura,
+  o dbsight para em vez de seguir. Uma URL SQLite que aponta para um arquivo inexistente é um erro, não um banco
+  novo vazio. SQL Server, Oracle e outros bancos dependem das suas permissões: neles, e como boa prática em
+  qualquer banco, use um **usuário somente leitura**.
 - O HTML e o `dbsight context` contêm o seu **schema** (nomes, tipos, comentários, estatísticas), mas nenhum
   dado, e nunca a URL de conexão nem credenciais. Trate como qualquer documento interno.
 - Tudo roda localmente. Nada é enviado para lugar nenhum, e o HTML não faz requisições externas.
@@ -574,8 +580,9 @@ Ideias onde ajuda é muito bem-vinda, veja o [CONTRIBUTING.md](https://github.co
   sem `unused-index` em tabelas pequenas demais para qualquer índice ser usado, uma correção em vez de duas
   contraditórias quando um índice parcial não usado começa pelas colunas da FK, uma correção de `no-primary-key`
   que roda de verdade, e um `orphan-table` mais brando para tabelas isoladas em uso ativo
-- [ ] **Somente leitura garantido**: toda transação aberta como `READ ONLY` (os poolers de conexão descartam
-  `default_transaction_read_only`), arquivos SQLite abertos só para leitura
+- [x] **Somente leitura garantido**: toda transação `READ ONLY` no PostgreSQL (os poolers de conexão descartam
+  `default_transaction_read_only`), sessão `READ ONLY` no MySQL/MariaDB, `PRAGMA query_only` no SQLite; o dbsight
+  para se não consegue confirmar
 - [ ] Imagem Docker
 - [ ] **Supabase**: conectar com a connection string do projeto (direta ou pooler), tratar os schemas
   internos (`auth`, `storage`, `realtime`...), mostrar as políticas de Row Level Security nos detalhes da tabela

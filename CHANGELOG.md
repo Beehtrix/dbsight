@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Read-only enforced: on PostgreSQL every transaction starts with `SET TRANSACTION READ ONLY` (survives connection
+  poolers such as Supavisor and PgBouncer, which drop `default_transaction_read_only`), MySQL/MariaDB sessions are
+  `READ ONLY` (the per-transaction form doesn't stop DDL there), SQLite runs with `PRAGMA query_only`. dbsight checks
+  it once per run and stops if the connection isn't read-only. Other databases rely on the user's permissions (#30).
 - `matview-without-unique-index` rule: materialized views without a plain, non-partial unique index can't
   use `REFRESH MATERIALIZED VIEW CONCURRENTLY`, so every refresh blocks readers with an `ACCESS EXCLUSIVE` lock.
   Thanks @flaviomartil (#15).
@@ -89,6 +93,11 @@ All notable changes to this project are documented here. The format follows
 - Python API: the module constants `WIDE_TABLE_COLUMNS`, `HUB_MIN_DEGREE`, `SMALL_TABLE_ROWS` and
   `MIN_STATS_DAYS` became fields of `analysis.Thresholds` (`analyze(schema, thresholds=...)`); `analyze` and
   `diff` take `Ignore` entries besides rule names, and the hidden findings land in `Report.ignored`.
+
+### Fixed
+
+- A `sqlite:///` URL pointing to a missing file is an error ("SQLite database file not found") instead of silently
+  creating an empty database and reporting 0 tables.
 
 ## [0.3.0] - 2026-12-12
 
