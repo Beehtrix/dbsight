@@ -419,3 +419,32 @@ def test_live_baseline(dialect, tmp_path, capsys):
         assert ("no-primary-key", "scratch") in entries and ("no-primary-key", "audit_log") not in entries
     finally:
         _run(url, ["DROP TABLE scratch"])
+
+
+@pytest.mark.parametrize("dialect", list(TARGETS))
+def test_live_read_only(dialect):
+    """Every transaction dbsight opens is read-only, also the ones it reopens after a
+    rollback, and DDL is refused too (on MySQL only the session setting stops it)."""
+    from sqlalchemy import create_engine, text
+
+    from dbsight.introspect import _check_read_only, _enforce_read_only
+
+    url = TARGETS[dialect]
+    if not url:
+        pytest.skip(f"set DBSIGHT_TEST_{dialect.upper()}_URL to run")
+    _load_fixture(url)
+    _run(url, ["DROP TABLE IF EXISTS ro_probe"])
+    engine = create_engine(url)
+    _enforce_read_only(engine)
+    with engine.connect() as conn:
+        _check_read_only(conn, text)
+        for stmt in ("CREATE TABLE ro_probe (id INT)", "DROP TABLE audit_log",
+                     "INSERT INTO users (id, email) VALUES (999, 'x@example.com')",
+                     "UPDATE products SET name = 'x'"):
+            with pytest.raises(Exception, match=r"(?i)read[- ]only"):
+                conn.execute(text(stmt))
+            conn.rollback()
+            _check_read_only(conn, text)
+    engine.dispose()
+    schema = introspect(url)
+    assert schema.table("ro_probe") is None and schema.table("audit_log") is not None
