@@ -8,6 +8,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `matview-without-unique-index` rule: materialized views without a plain, non-partial unique index can't
+  use `REFRESH MATERIALIZED VIEW CONCURRENTLY`, so every refresh blocks readers with an `ACCESS EXCLUSIVE` lock.
+  Thanks @flaviomartil (#15).
+- PostgreSQL 16+: collect `last_idx_scan` / `last_seq_scan`. Table details show the date a table was last read
+  and when an index was last scanned (relative age in the tooltip).
+  Older servers and old snapshots keep working (`Index.last_scan` / `Table.last_read` are optional).
+  Thanks @flaviomartil (#16).
+
+## [0.3.0] - 2026-12-12
+
+### Added
+
 - Live demo on GitHub Pages (https://ldevm.github.io/dbsight/), rebuilt on every release by `.github/workflows/pages.yml`.
 - Reports that scale to big schemas. In text and Markdown, a rule that fires 2+ times at a severity is folded
   into one block: without `-v` one line plus the list of tables; with `-v` the explanation once, then one SQL script to
