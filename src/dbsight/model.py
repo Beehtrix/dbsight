@@ -48,10 +48,6 @@ class Index:
     # ISO timestamp of the last scan (PostgreSQL 16+). None on older servers,
     # when unknown, or when the index was never scanned.
     last_scan: str | None = None
-    # True when the index backs a UNIQUE (or PRIMARY KEY) constraint, as SQLAlchemy
-    # reports it (``duplicates_constraint``). Such an index is already associated with
-    # a constraint, so ``ADD PRIMARY KEY USING INDEX`` rejects it on PostgreSQL.
-    duplicates_constraint: bool = False
 
     @property
     def is_plain_btree(self) -> bool:

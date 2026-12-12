@@ -100,34 +100,16 @@ def test_no_pk_suggestion_uses_unique_not_null_index():
         'ALTER TABLE "t" ADD PRIMARY KEY ("code");'
     assert _pk_suggestion(_no_pk_table(code, [Index(None, ["code"], unique=True)])) == \
         'ALTER TABLE "t" ADD PRIMARY KEY ("code");'
-    # An index backing a UNIQUE constraint can't be promoted with USING INDEX
-    # (PostgreSQL: "already associated with a constraint"), so name the columns.
-    backed = Index("a_code_key", ["code"], unique=True, duplicates_constraint=True)
+    # Never USING INDEX: PostgreSQL rejects it for an index that backs a UNIQUE
+    # constraint ("already associated with a constraint"), so always name the columns.
+    backed = Index("a_code_key", ["code"], unique=True)
     assert _pk_suggestion(_no_pk_table(code, [backed])) == \
-        'ALTER TABLE "t" ADD PRIMARY KEY ("code");'
-    # Old snapshots have no duplicates_constraint: it defaults to False.
-    # Since we always use ADD PRIMARY KEY (cols) now, old snapshots also get column-based primary key.
-    old = Schema.from_dict({"dialect": "postgresql", "tables": [{
-        "name": "t", "columns": [{"name": "code", "type": "TEXT", "nullable": False}],
-        "indexes": [{"name": "a_code_key", "columns": ["code"], "unique": True}]}]})
-    assert old.tables[0].indexes[0].duplicates_constraint is False
-    assert _pk_suggestion(old.tables[0]) == \
         'ALTER TABLE "t" ADD PRIMARY KEY ("code");'
     assert _pk_suggestion(_no_pk_table(code, [ix]), dialect="mysql") == \
         "ALTER TABLE `t` ADD PRIMARY KEY (`code`);"
     pair = [Column("a", "INTEGER", nullable=False), Column("b", "INTEGER", nullable=False)]
     assert _pk_suggestion(_no_pk_table(pair, [Index("u_ab", ["a", "b"], unique=True)]), dialect="mysql") == \
         "ALTER TABLE `t` ADD PRIMARY KEY (`a`, `b`);"
-
-
-def test_index_from_reflection_carries_duplicates_constraint():
-    from dbsight.introspect import _index_from_reflection
-
-    ix = _index_from_reflection({"name": "a_code_key", "column_names": ["code"],
-                                  "unique": True, "duplicates_constraint": True})
-    assert ix.duplicates_constraint is True
-    plain = _index_from_reflection({"name": "ux_code", "column_names": ["code"], "unique": True})
-    assert plain.duplicates_constraint is False  # dialects that don't report it
 
 
 def test_no_pk_suggestion_skips_indexes_that_cannot_be_pk():

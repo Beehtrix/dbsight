@@ -246,7 +246,6 @@ def _index_from_reflection(ix: dict) -> Index | None:
         where=str(where) if where is not None else None,
         method=str(method).lower() if method else None,
         include=include,
-        duplicates_constraint=bool(ix.get("duplicates_constraint")),
     )
 
 
@@ -498,12 +497,8 @@ def _reflect_tables(insp, names: list[str], query_schema, qualifier, default_sch
         # dialects report them separately from get_indexes().
         for uc in all_ucs.get(tname) or []:
             cols = list(uc.get("column_names") or [])
-            existing = next((ix for ix in indexes if ix.columns == cols and ix.where is None), None)
-            if existing is not None:
-                existing.duplicates_constraint = True  # it backs this UNIQUE constraint
-            elif cols:
-                indexes.append(Index(name=uc.get("name"), columns=cols, unique=True,
-                                     duplicates_constraint=True))
+            if cols and not any(ix.columns == cols and ix.where is None for ix in indexes):
+                indexes.append(Index(name=uc.get("name"), columns=cols, unique=True))
 
         tables.append(
             Table(

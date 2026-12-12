@@ -622,7 +622,7 @@ para outros bancos, melhorias na interface, traduções, documentação. Comece 
 
 Obrigado a todos que já contribuíram com o dbsight:
 
-- [@flaviomartil](https://github.com/flaviomartil): quando tabelas e índices foram usados pela última vez, no PostgreSQL 16+ ([#16](https://github.com/LdevM/dbsight/pull/16)); a regra `matview-without-unique-index` ([#15](https://github.com/LdevM/dbsight/pull/15))
+- [@flaviomartil](https://github.com/flaviomartil): quando tabelas e índices foram usados pela última vez, no PostgreSQL 16+ ([#16](https://github.com/LdevM/dbsight/pull/16)); a regra `matview-without-unique-index` ([#15](https://github.com/LdevM/dbsight/pull/15)); correções executáveis no `no-primary-key` ([#35](https://github.com/LdevM/dbsight/pull/35))
 
 ## Licença
 

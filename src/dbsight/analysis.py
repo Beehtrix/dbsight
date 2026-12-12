@@ -475,8 +475,9 @@ def _pk_candidate_index(t: Table) -> Index | None:
 
 def _pk_suggestion(ctx: Context, t: Table) -> str:
     """Runnable SQL that gives ``t`` a primary key: promote a unique NOT NULL
-    column set (on PostgreSQL, using its index), else a NOT NULL ``id``
-    column, else add a surrogate ``id``."""
+    column set, else a NOT NULL ``id`` column, else add a surrogate ``id``.
+    Never ``ADD PRIMARY KEY USING INDEX``: PostgreSQL rejects it when the index
+    backs a UNIQUE constraint."""
     ix = _pk_candidate_index(t)
     if ix is not None:
         cols = ", ".join(ctx.q(c) for c in ix.columns)
