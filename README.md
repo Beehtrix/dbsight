@@ -369,7 +369,7 @@ company allows (some assistants keep conversations for training unless you opt o
 
 | Rule | Severity | What it means | Suggested fix |
 |---|---|---|---|
-| `no-primary-key` | 🔴 high | Table without a primary key. Duplicates, unreliable updates, breaks logical replication and ORMs. | `ADD PRIMARY KEY` |
+| `no-primary-key` | 🔴 high | Table without a primary key. Duplicates, unreliable updates, breaks logical replication and ORMs. | `ADD PRIMARY KEY` (a unique NOT NULL column set or a NOT NULL `id` when one fits, otherwise a new surrogate `id`) |
 | `orphan-table` | 🔴 high → 🟡 low | No foreign key in or out, and no view reads it. **High** if also empty (probably dead), **medium** if it has data or is empty but busy (on PostgreSQL dbsight reads `pg_stat_user_tables`, so a queue table isn't called dead), **low** if its columns suggest relations (see `inferred-relation`). | `DROP TABLE` (empty and unused ones), after checking |
 | `fk-without-index` | 🟠 medium (🟡 low under 1,000 rows) | FK columns not covered by an index: slow joins, full scans on every `DELETE` of the parent. Partial indexes only count when they just exclude `NULL`s. | `CREATE INDEX` |
 | `inferred-relation` | 🟠 medium | `user_id` points at `users` by name, but there's no constraint. Orphaned rows accumulate silently. | `ADD CONSTRAINT ... FOREIGN KEY` |
@@ -609,7 +609,7 @@ adding a rule takes one function and one test.
 
 Thanks to everyone who has contributed to dbsight:
 
-- [@flaviomartil](https://github.com/flaviomartil): when tables and indexes were last used, on PostgreSQL 16+ ([#16](https://github.com/LdevM/dbsight/pull/16)); the `matview-without-unique-index` rule ([#15](https://github.com/LdevM/dbsight/pull/15))
+- [@flaviomartil](https://github.com/flaviomartil): when tables and indexes were last used, on PostgreSQL 16+ ([#16](https://github.com/LdevM/dbsight/pull/16)); the `matview-without-unique-index` rule ([#15](https://github.com/LdevM/dbsight/pull/15)); runnable `no-primary-key` fixes ([#35](https://github.com/LdevM/dbsight/pull/35))
 
 ## License
 

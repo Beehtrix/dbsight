@@ -377,7 +377,7 @@ O texto gerado é em inglês, porque é lido pelo assistente, não por pessoas.
 
 | Regra | Severidade | O que significa | Correção sugerida |
 |---|---|---|---|
-| `no-primary-key` | 🔴 alta | Tabela sem chave primária. Duplicatas, updates não confiáveis, quebra replicação lógica e ORMs. | `ADD PRIMARY KEY` |
+| `no-primary-key` | 🔴 alta | Tabela sem chave primária. Duplicatas, updates não confiáveis, quebra replicação lógica e ORMs. | `ADD PRIMARY KEY` (um conjunto único NOT NULL ou um `id` NOT NULL quando serve, senão uma nova coluna `id` substituta) |
 | `orphan-table` | 🔴 alta → 🟡 baixa | Nenhuma FK entrando ou saindo, e nenhuma view a lê. **Alta** se também está vazia (provavelmente morta), **média** se tem dados ou está vazia mas em uso (no PostgreSQL o dbsight lê `pg_stat_user_tables`, então uma tabela de fila não é chamada de morta), **baixa** se as colunas sugerem relações (veja `inferred-relation`). | `DROP TABLE` (vazias e sem uso), depois de conferir |
 | `fk-without-index` | 🟠 média (🟡 baixa abaixo de 1.000 linhas) | Colunas da FK sem índice: JOIN lento e varredura completa a cada `DELETE` na tabela pai. Índices parciais só contam quando apenas excluem `NULL`. | `CREATE INDEX` |
 | `inferred-relation` | 🟠 média | `user_id` aponta para `users` pelo nome, mas não existe constraint. Registros órfãos se acumulam em silêncio. | `ADD CONSTRAINT ... FOREIGN KEY` |
@@ -622,7 +622,7 @@ para outros bancos, melhorias na interface, traduções, documentação. Comece 
 
 Obrigado a todos que já contribuíram com o dbsight:
 
-- [@flaviomartil](https://github.com/flaviomartil): quando tabelas e índices foram usados pela última vez, no PostgreSQL 16+ ([#16](https://github.com/LdevM/dbsight/pull/16)); a regra `matview-without-unique-index` ([#15](https://github.com/LdevM/dbsight/pull/15))
+- [@flaviomartil](https://github.com/flaviomartil): quando tabelas e índices foram usados pela última vez, no PostgreSQL 16+ ([#16](https://github.com/LdevM/dbsight/pull/16)); a regra `matview-without-unique-index` ([#15](https://github.com/LdevM/dbsight/pull/15)); correções executáveis no `no-primary-key` ([#35](https://github.com/LdevM/dbsight/pull/35))
 
 ## Licença
 

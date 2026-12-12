@@ -20,6 +20,14 @@ All notable changes to this project are documented here. The format follows
   Older servers and old snapshots keep working (`Index.last_scan` / `Table.last_read` are optional).
   Thanks @flaviomartil (#16).
 
+### Changed
+
+- `no-primary-key` suggestions are runnable SQL instead of an `ADD PRIMARY KEY (<column>)` placeholder: a unique
+  NOT NULL column set when there is one (`ADD PRIMARY KEY (cols)`), else a NOT NULL `id` column (a nullable `id` is
+  made NOT NULL first), else a new surrogate `id` column (`GENERATED ALWAYS AS IDENTITY` on PostgreSQL,
+  `AUTO_INCREMENT` on MySQL), with comments to check a natural key for duplicates first and, on PostgreSQL, that
+  adding an identity column rewrites the table under an `ACCESS EXCLUSIVE` lock. Thanks @flaviomartil (#35).
+
 ### Fixed
 
 - A `sqlite:///` URL pointing to a missing file is an error ("SQLite database file not found") instead of silently
