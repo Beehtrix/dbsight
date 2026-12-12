@@ -97,7 +97,7 @@ def test_no_pk_suggestion_uses_unique_not_null_index():
     code = [Column("code", "TEXT", nullable=False)]
     ix = Index("u_t_code", ["code"], unique=True)
     assert _pk_suggestion(_no_pk_table(code, [ix])) == \
-        'ALTER TABLE "t" ADD PRIMARY KEY USING INDEX "u_t_code";'
+        'ALTER TABLE "t" ADD PRIMARY KEY ("code");'
     assert _pk_suggestion(_no_pk_table(code, [Index(None, ["code"], unique=True)])) == \
         'ALTER TABLE "t" ADD PRIMARY KEY ("code");'
     # An index backing a UNIQUE constraint can't be promoted with USING INDEX
@@ -106,12 +106,13 @@ def test_no_pk_suggestion_uses_unique_not_null_index():
     assert _pk_suggestion(_no_pk_table(code, [backed])) == \
         'ALTER TABLE "t" ADD PRIMARY KEY ("code");'
     # Old snapshots have no duplicates_constraint: it defaults to False.
+    # Since we always use ADD PRIMARY KEY (cols) now, old snapshots also get column-based primary key.
     old = Schema.from_dict({"dialect": "postgresql", "tables": [{
         "name": "t", "columns": [{"name": "code", "type": "TEXT", "nullable": False}],
         "indexes": [{"name": "a_code_key", "columns": ["code"], "unique": True}]}]})
     assert old.tables[0].indexes[0].duplicates_constraint is False
     assert _pk_suggestion(old.tables[0]) == \
-        'ALTER TABLE "t" ADD PRIMARY KEY USING INDEX "a_code_key";'
+        'ALTER TABLE "t" ADD PRIMARY KEY ("code");'
     assert _pk_suggestion(_no_pk_table(code, [ix]), dialect="mysql") == \
         "ALTER TABLE `t` ADD PRIMARY KEY (`code`);"
     pair = [Column("a", "INTEGER", nullable=False), Column("b", "INTEGER", nullable=False)]

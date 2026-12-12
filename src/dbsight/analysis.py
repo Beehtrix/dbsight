@@ -475,13 +475,10 @@ def _pk_candidate_index(t: Table) -> Index | None:
 
 def _pk_suggestion(ctx: Context, t: Table) -> str:
     """Runnable SQL that gives ``t`` a primary key: promote a unique NOT NULL
-    column set (on PostgreSQL, using its index unless the index already backs a
-    UNIQUE constraint, which ``USING INDEX`` rejects), else a NOT NULL ``id``
+    column set (on PostgreSQL, using its index), else a NOT NULL ``id``
     column, else add a surrogate ``id``."""
     ix = _pk_candidate_index(t)
     if ix is not None:
-        if ctx.dialect == "postgresql" and ix.name and not ix.duplicates_constraint:
-            return f"ALTER TABLE {ctx.q(t.id)} ADD PRIMARY KEY USING INDEX {ctx.q(ix.name)};"
         cols = ", ".join(ctx.q(c) for c in ix.columns)
         return f"ALTER TABLE {ctx.q(t.id)} ADD PRIMARY KEY ({cols});"
     id_col = next((c for c in t.columns if c.name.lower() == "id"), None)
