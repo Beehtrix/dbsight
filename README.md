@@ -47,7 +47,7 @@ Every finding comes with an explanation and, when possible, the SQL to fix it.
 - ⚙️ **Project config**: thresholds, ignored rules (everywhere, per table or one finding by id) and default options in `dbsight.toml` or `pyproject.toml`; reports always list what was ignored. See [Configuration](#configuration-dbsighttoml).
 - 🔀 **Schema diff**: `dbsight diff` shows what a migration added, removed or changed, and which findings it introduced or resolved, as text, a Markdown PR comment or JSON.
 - 🔁 **Exports**: Mermaid (renders on GitHub), Graphviz DOT, JSON, Markdown.
-- 🔒 **Read-only**: reads catalog metadata only. Your data is never read (except the optional row count on SQLite) and never leaves your machine.
+- 🔒 **Read-only, enforced**: reads catalog metadata only, in read-only transactions. Your data is never read (except the optional row count on SQLite) and never leaves your machine.
 - 🗄️ **Any database SQLAlchemy supports**: tested in CI on PostgreSQL, MySQL and SQLite; SQL Server, Oracle, MariaDB and others should work through their SQLAlchemy dialects (reports welcome!).
 
 ## Quick start
@@ -525,7 +525,13 @@ How the comparison works:
 - View definitions come from the catalog (`pg_get_viewdef`, `information_schema.VIEWS`,
   `sqlite_master`). To find what a SQLite view reads, dbsight compiles it in a separate in-memory
   database with the same tables and no rows; the view is never run against your data.
-- It never writes to your database. Still, the best practice is a **read-only user**.
+- It **never writes to your database, and enforces it**: on PostgreSQL every transaction starts with
+  `SET TRANSACTION READ ONLY` (connection poolers such as Supavisor and PgBouncer drop session settings like
+  `default_transaction_read_only`, this one they keep), on MySQL and MariaDB the session is
+  `READ ONLY`, and SQLite runs with `PRAGMA query_only`. If the connection can't be confirmed read-only,
+  dbsight stops instead of going on. A SQLite URL that points to a missing file is an error, not a new
+  empty database. SQL Server, Oracle and other databases rely on your permissions: there, and as good
+  practice everywhere, use a **read-only user**.
 - The HTML file and `dbsight context` contain your **schema** (names, types, comments, statistics) but no
   data, and never the connection URL or credentials. Treat them like any internal document.
 - Everything runs locally. Nothing is sent anywhere, and the HTML has no external requests.
@@ -562,8 +568,9 @@ Ideas where help is very welcome, see [CONTRIBUTING.md](https://github.com/LdevM
   `fk-without-index` (parent size and activity, audit columns like `*_by`), no `unused-index` on tables too small
   for any index to be used, one fix instead of two contradictory ones when an unused partial index leads with the
   FK columns, a runnable `no-primary-key` fix, and a milder `orphan-table` for isolated tables in active use
-- [ ] **Read-only enforced**: every transaction opened `READ ONLY` (connection poolers drop
-  `default_transaction_read_only`), SQLite files opened read-only
+- [x] **Read-only enforced**: every transaction `READ ONLY` on PostgreSQL (connection poolers drop
+  `default_transaction_read_only`), a `READ ONLY` session on MySQL/MariaDB, `PRAGMA query_only` on SQLite; dbsight
+  stops if it can't confirm it
 - [ ] Docker image
 - [ ] **Supabase**: connect with the project's connection string (direct or pooler), handle its built-in
   schemas (`auth`, `storage`, `realtime`...), show Row Level Security policies in table details and infer

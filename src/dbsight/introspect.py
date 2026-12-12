@@ -3,7 +3,9 @@
 Introspection goes through SQLAlchemy's inspector, so any database with a
 SQLAlchemy dialect works (PostgreSQL, MySQL/MariaDB, SQLite, SQL Server,
 Oracle, ...). dbsight only *reads* catalog metadata: it never touches your
-data, except for the optional row-count statistics.
+data, except for the optional row-count statistics. On PostgreSQL, MySQL/MariaDB
+and SQLite the connection is also made read-only (see :func:`_enforce_read_only`),
+and introspection stops if that can't be confirmed.
 """
 
 from __future__ import annotations
@@ -55,6 +57,81 @@ def _with_installed_driver(url: str) -> str:
     return f"{base}://{rest}"
 
 
+READ_ONLY_DIALECTS = ("postgresql", "mysql", "mariadb", "sqlite")
+
+
+def _enforce_read_only(engine) -> None:
+    """Make every transaction on ``engine`` read-only, whatever the queries do.
+
+    - PostgreSQL: ``SET TRANSACTION READ ONLY`` at the start of every transaction.
+      Session settings such as ``default_transaction_read_only`` are not enough:
+      poolers in transaction mode (Supavisor, PgBouncer) drop or don't keep them.
+    - MySQL/MariaDB: ``SET SESSION TRANSACTION READ ONLY`` once per connection.
+      The per-transaction form doesn't stop DDL there (it commits implicitly).
+    - SQLite: ``PRAGMA query_only = ON``.
+
+    Other dialects are left alone: they rely on the user's permissions."""
+    from sqlalchemy import event
+
+    name = engine.dialect.name
+    if name == "postgresql":
+        @event.listens_for(engine, "begin")
+        def _read_only_transaction(conn):
+            conn.exec_driver_sql("SET TRANSACTION READ ONLY")
+    elif name in ("mysql", "mariadb", "sqlite"):
+        statement = "PRAGMA query_only = ON" if name == "sqlite" else "SET SESSION TRANSACTION READ ONLY"
+
+        @event.listens_for(engine, "connect", insert=True)
+        def _read_only_session(dbapi_conn, _record):
+            cursor = dbapi_conn.cursor()
+            try:
+                cursor.execute(statement)
+            finally:
+                cursor.close()
+
+
+def _is_read_only(conn, text) -> bool | None:
+    """Whether the current transaction is read-only (None: not a dialect dbsight enforces)."""
+    name = conn.dialect.name
+    if name == "postgresql":
+        return conn.execute(text("SHOW transaction_read_only")).scalar() == "on"
+    if name == "sqlite":
+        return conn.execute(text("PRAGMA query_only")).scalar() == 1
+    if name in ("mysql", "mariadb"):
+        try:
+            value = conn.execute(text("SELECT @@transaction_read_only")).scalar()
+        except Exception:  # MariaDB before 11.1 only has the old name
+            conn.rollback()
+            value = conn.execute(text("SELECT @@tx_read_only")).scalar()
+        return int(value) == 1
+    return None
+
+
+def _check_read_only(conn, text) -> None:
+    try:
+        ok = _is_read_only(conn, text)
+    except Exception as exc:
+        raise IntrospectionError(
+            f"Could not make the connection read-only ({exc}). dbsight only reads, and refuses "
+            "to go on when it can't guarantee that.") from exc
+    if ok is False:
+        raise IntrospectionError(
+            "The connection is not read-only even after asking for it (a proxy in between?). "
+            "dbsight only reads, and refuses to go on when it can't guarantee that.")
+
+
+def _missing_sqlite_file(url) -> str | None:
+    """The path of a SQLite database file that doesn't exist (connecting would create it)."""
+    from pathlib import Path
+
+    if url.get_backend_name() != "sqlite":
+        return None
+    database = url.database
+    if not database or database == ":memory:" or database.startswith("file:"):
+        return None
+    return None if Path(database).exists() else database
+
+
 def _excluded(name: str, patterns: Iterable[str]) -> bool:
     return any(fnmatch.fnmatch(name, p) for p in patterns)
 
@@ -82,6 +159,12 @@ def introspect(
     exclude = exclude or []
     url = _with_installed_driver(url)
     try:
+        missing = _missing_sqlite_file(make_url(url))
+    except Exception:
+        missing = None  # an invalid URL is reported below
+    if missing:
+        raise IntrospectionError(f"SQLite database file not found: {missing}")
+    try:
         engine = create_engine(url)
     except ModuleNotFoundError as exc:
         backend = make_url(url).get_backend_name()
@@ -89,9 +172,11 @@ def introspect(
         raise IntrospectionError(f"Missing database driver ({exc.name}). Install it with: pip install {hint}") from exc
     except Exception as exc:
         raise IntrospectionError(f"Invalid database URL: {exc}") from exc
+    _enforce_read_only(engine)
 
     try:
         with engine.connect() as conn:
+            _check_read_only(conn, text)
             insp = inspect(conn)
             default_schema = insp.default_schema_name
             target_schemas = schemas or [default_schema]
