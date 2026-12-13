@@ -807,6 +807,12 @@ def rule_unused_index(ctx: Context) -> Iterable[Finding]:
             if any(_covered(fk.columns, t) and not _covered(fk.columns, t, without=ix)
                    for fk in t.foreign_keys):
                 continue  # dropping it would trade this finding for fk-without-index
+            # A table small enough for Postgres to read whole is never going to
+            # use an index, so "not scanned" says nothing about the index (#26).
+            # An index that takes most of a tiny table is bloat, and stays.
+            if (t.row_count is not None and t.row_count < ctx.thresholds.small_table_rows
+                    and not (ix.size_bytes and t.total_bytes and ix.size_bytes * 2 >= t.total_bytes)):
+                continue
             rows = f" on ~{t.row_count:,} rows" if t.row_count else ""
             yield Finding(
                 "unused-index", "low", t.id,
