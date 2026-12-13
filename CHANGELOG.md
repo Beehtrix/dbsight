@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-13
+
 ### Added
 
 - Read-only enforced: on PostgreSQL every transaction starts with `SET TRANSACTION READ ONLY` (survives connection
