@@ -102,7 +102,11 @@ def test_materialized_view_indexes_are_never_unused_index():
 
 
 def found_matview_without_unique_index(*views):
-    r = analyze(schema([tbl("users")], views))
+    # The view is read: whether it has a unique index does not depend on reads,
+    # and an unread materialized view is skipped by design (#39).
+    for v in views:
+        v.reads = v.reads or 10
+    r = analyze(schema([tbl("users")], list(views), stats_days=30))
     return [f for f in r.findings if f.rule == "matview-without-unique-index"]
 
 
@@ -274,3 +278,14 @@ def test_diff_output_lists_view_changes():
 def test_exclude_tables_filters_views_too():
     s = exclude_tables(schema([tbl("users")], [view("tmp_v", ["users"]), view("v", ["users"])]), ["tmp_*"])
     assert [v.name for v in s.views] == ["v"]
+
+
+def test_matview_without_unique_index_skips_a_view_nobody_reads():
+    # "drop it" and "add an index to it" side by side read as contradictory (#39).
+    unread = analyze(schema([tbl("users")], [mat(reads=0)], stats_days=30))
+    assert not [f for f in unread.findings if f.rule == "matview-without-unique-index"]
+    assert [f for f in unread.findings if f.rule == "unread-materialized-view"]
+
+    # Counters too young for unread-materialized-view: this one still fires.
+    young = analyze(schema([tbl("users")], [mat(reads=0)], stats_days=2))
+    assert [f.table for f in young.findings if f.rule == "matview-without-unique-index"] == ["mv"]

@@ -896,8 +896,13 @@ def rule_matview_without_unique_index(ctx: Context) -> Iterable[Finding]:
     PostgreSQL requires a unique index over plain columns covering all rows: partial
     and expression indexes don't count. Without one, every refresh takes an ACCESS
     EXCLUSIVE lock and blocks every read of the view until it finishes."""
+    window = _stats_window(ctx)
     for v in ctx.views.values():
         if not v.materialized:
+            continue
+        # unread-materialized-view already says "drop it" for this view; asking
+        # for an index to speed up a refresh nobody waits on contradicts it (#39).
+        if window is not None and v.reads == 0 and not ctx.view_users.get(v.id):
             continue
         if any(ix.unique and ix.is_plain_btree and not ix.where and ix.columns
                and all(not col.startswith("(") for col in ix.columns)
