@@ -579,8 +579,9 @@ Ideas where help is very welcome, see [CONTRIBUTING.md](https://github.com/LdevM
   `dbsight baseline` to accept the current findings as known debt, so `--fail-on` only counts new ones; stale
   entries are reported (`--fail-on-stale`, `dbsight baseline --prune`)
 - [ ] **Sharper rules** (from comparing dbsight with a raw-SQL audit of a production database): quieter
-  `fk-without-index` (parent size and activity, audit columns like `*_by`), one fix instead of two contradictory ones when an unused partial index leads with the
-  FK columns, a runnable `no-primary-key` fix, and a milder `orphan-table` for isolated tables in active use
+  `fk-without-index` (parent size and activity, audit columns like `*_by`), one fix instead of two
+  contradictory ones when an unused partial index leads with the FK columns, a runnable `no-primary-key` fix, and a
+  milder `orphan-table` for isolated tables in active use
 - [x] **Read-only enforced**: every transaction `READ ONLY` on PostgreSQL (connection poolers drop
   `default_transaction_read_only`), a `READ ONLY` session on MySQL/MariaDB, `PRAGMA query_only` on SQLite; dbsight
   stops if it can't confirm it
