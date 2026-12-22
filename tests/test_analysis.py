@@ -525,3 +525,16 @@ def test_unused_index_skips_tiny_tables_where_a_sequential_scan_is_cheaper():
     grown = _used(tbl("lookups", cols=("id", "code"), rows=50_000,
                       indexes=[Index("ix_lookups_code", ["code"], scans=0)]), reads=900)
     assert _findings(Schema(tables=[grown], dialect="postgresql", stats_days=40), "unused-index")
+
+
+def test_unused_index_reports_a_bloated_index_on_a_tiny_table():
+    # e.g. a queue that is emptied all the time: few rows, but the index kept its size
+    def found(size):
+        queue = _used(tbl("queue", cols=("id", "code"), rows=12,
+                          indexes=[Index("ix_queue_code", ["code"], scans=0, size_bytes=size)]), reads=900)
+        return _findings(Schema(tables=[queue], dialect="postgresql", stats_days=40), "unused-index")
+
+    assert found(500 * 1024 * 1024)
+    assert found(1024 * 1024)
+    assert not found(16 * 1024)
+    assert not found(None)  # size unknown: nothing shows it is bloated
