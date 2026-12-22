@@ -202,6 +202,7 @@ wide-table-columns = 40           # wide-table: mais colunas que isso
 hub-min-degree = 8                # hub-table: pelo menos essa quantidade de relações
 min-stats-days = 7                # unused-index, unread-table: dias de contadores necessários
 small-table-rows = 1000           # fk-without-index vira low abaixo dessa quantidade de linhas
+tiny-table-rows = 50              # unused-index ignora tabelas abaixo dessa quantidade de linhas
 isolated-cluster-min-tables = 2   # isolated-cluster: ilhas pelo menos desse tamanho
 
 [[ignore]]                        # sem "tables": a regra é ignorada em todo o schema
@@ -383,7 +384,7 @@ O texto gerado é em inglês, porque é lido pelo assistente, não por pessoas.
 | `inferred-relation` | 🟠 média | `user_id` aponta para `users` pelo nome, mas não existe constraint. Registros órfãos se acumulam em silêncio. | `ADD CONSTRAINT ... FOREIGN KEY` |
 | `fk-type-mismatch` | 🟠 média | Os dois lados da relação têm tipos diferentes (`INTEGER` → `BIGINT`, `VARCHAR` → `BIGINT`). Cast implícito, índice não usado, overflow. | `ALTER COLUMN ... TYPE` |
 | `redundant-index` | 🟡 baixa | Índice duplicado ou prefixo à esquerda de outro. Gasta disco e deixa a escrita mais lenta à toa. Índices parciais, de expressão, com `INCLUDE` e não-btree (GIN, GiST...) são comparados com cuidado, para não gerar alarme falso. Diz quanto espaço removê-lo libera. | `DROP INDEX` |
-| `unused-index` | 🟡 baixa | PostgreSQL: índice que nunca foi usado desde o último reset das estatísticas, numa tabela que é lida. Índices de constraints, o único índice de uma foreign key e os redundantes são ignorados, e nada é reportado enquanto os contadores têm menos de 7 dias. Réplicas de leitura têm contadores próprios: confira-as antes. Diz quanto espaço removê-lo libera. | `DROP INDEX CONCURRENTLY` |
+| `unused-index` | 🟡 baixa | PostgreSQL: índice que nunca foi usado desde o último reset das estatísticas, numa tabela que é lida. Índices de constraints, o único índice de uma foreign key e os redundantes são ignorados, tabelas com menos de 50 linhas também (`tiny-table-rows`), a menos que o índice ocupe 1 MB ou mais, e nada é reportado enquanto os contadores têm menos de 7 dias. Réplicas de leitura têm contadores próprios: confira-as antes. Diz quanto espaço removê-lo libera. | `DROP INDEX CONCURRENTLY` |
 | `circular-dependency` | 🟡 baixa | Tabelas que se referenciam em ciclo; insert, delete e restore exigem cuidado. | — |
 | `unread-table` | 🟡 baixa / 🔵 info | PostgreSQL: tabela nunca lida desde o último reset das estatísticas. **Baixa** se tem linhas que ninguém lê nem escreve, **info** se só recebe escritas (o esperado para logs de auditoria e outboxes). Mesmo mínimo de 7 dias. Informa o tamanho da tabela. | — |
 | `unread-materialized-view` | 🔵 info | PostgreSQL: materialized view nunca lida desde o último reset das estatísticas, enquanto cada refresh continua recalculando ela. Ignorada quando outra view a lê. Mesmo mínimo de 7 dias. Informa o tamanho. | `DROP MATERIALIZED VIEW`, depois de conferir |
@@ -577,9 +578,8 @@ Ideias onde ajuda é muito bem-vinda, veja o [CONTRIBUTING.md](https://github.co
   entradas obsoletas são avisadas (`--fail-on-stale`, `dbsight baseline --prune`)
 - [ ] **Regras mais precisas** (da comparação do dbsight com uma auditoria em SQL puro de um banco de
   produção): `fk-without-index` menos ruidoso (tamanho e atividade da tabela pai, colunas de auditoria como `*_by`),
-  sem `unused-index` em tabelas pequenas demais para qualquer índice ser usado, uma correção em vez de duas
-  contraditórias quando um índice parcial não usado começa pelas colunas da FK, uma correção de `no-primary-key`
-  que roda de verdade, e um `orphan-table` mais brando para tabelas isoladas em uso ativo
+  uma correção em vez de duas contraditórias quando um índice parcial não usado começa pelas colunas da FK, uma
+  correção de `no-primary-key` que roda de verdade, e um `orphan-table` mais brando para tabelas isoladas em uso ativo
 - [x] **Somente leitura garantido**: toda transação `READ ONLY` no PostgreSQL (os poolers de conexão descartam
   `default_transaction_read_only`), sessão `READ ONLY` no MySQL/MariaDB, `PRAGMA query_only` no SQLite; o dbsight
   para se não consegue confirmar
@@ -623,7 +623,7 @@ para outros bancos, melhorias na interface, traduções, documentação. Comece 
 Obrigado a todos que já contribuíram com o dbsight:
 
 - [@flaviomartil](https://github.com/flaviomartil): quando tabelas e índices foram usados pela última vez, no PostgreSQL 16+ ([#16](https://github.com/LdevM/dbsight/pull/16)); a regra `matview-without-unique-index` ([#15](https://github.com/LdevM/dbsight/pull/15)); correções executáveis no `no-primary-key` ([#35](https://github.com/LdevM/dbsight/pull/35))
-- [@Beehtrix](https://github.com/Beehtrix): sem `matview-without-unique-index` em views que ninguém lê ([#40](https://github.com/LdevM/dbsight/pull/40))
+- [@Beehtrix](https://github.com/Beehtrix): sem `matview-without-unique-index` em views que ninguém lê ([#40](https://github.com/LdevM/dbsight/pull/40)); sem `unused-index` em tabelas minúsculas ([#41](https://github.com/LdevM/dbsight/pull/41))
 
 ## Licença
 

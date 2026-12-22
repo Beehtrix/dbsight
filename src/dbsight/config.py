@@ -361,6 +361,7 @@ INIT_TEMPLATE = """\
 # hub-min-degree = {hub_min_degree}                # hub-table: at least this many relationships
 # min-stats-days = {min_stats_days}                # unused-index / unread-table need this many days of counters
 # small-table-rows = {small_table_rows}           # fk-without-index is low below this many rows
+# tiny-table-rows = {tiny_table_rows}              # unused-index skips tables below this many rows
 # isolated-cluster-min-tables = {isolated_cluster_min_tables}   # isolated-cluster: islands at least this big
 
 # Hide findings. Reports still list what was ignored, so nothing is forgotten.

@@ -201,6 +201,7 @@ wide-table-columns = 40           # wide-table: more columns than this
 hub-min-degree = 8                # hub-table: at least this many relationships
 min-stats-days = 7                # unused-index, unread-table: days of counters needed
 small-table-rows = 1000           # fk-without-index is low below this many rows
+tiny-table-rows = 50              # unused-index skips tables below this many rows
 isolated-cluster-min-tables = 2   # isolated-cluster: islands at least this big
 
 [[ignore]]                        # without "tables": the rule is ignored everywhere
@@ -375,7 +376,7 @@ company allows (some assistants keep conversations for training unless you opt o
 | `inferred-relation` | 🟠 medium | `user_id` points at `users` by name, but there's no constraint. Orphaned rows accumulate silently. | `ADD CONSTRAINT ... FOREIGN KEY` |
 | `fk-type-mismatch` | 🟠 medium | Both sides of a relation have different types (`INTEGER` → `BIGINT`, `VARCHAR` → `BIGINT`). Implicit casts, index not used, overflows. | `ALTER COLUMN ... TYPE` |
 | `redundant-index` | 🟡 low | Index duplicated or a left prefix of another. Costs disk and slows writes for nothing. Partial, expression, `INCLUDE` and non-btree (GIN, GiST...) indexes are compared carefully, so they don't produce false alarms. Says how much space dropping it frees. | `DROP INDEX` |
-| `unused-index` | 🟡 low | PostgreSQL: index never scanned since the statistics were last reset, on a table that is read. Indexes behind a constraint, the only index of a foreign key and redundant ones are skipped, and nothing is reported while the counters are under 7 days old. Read replicas keep their own counters: check them first. Says how much space dropping it frees. | `DROP INDEX CONCURRENTLY` |
+| `unused-index` | 🟡 low | PostgreSQL: index never scanned since the statistics were last reset, on a table that is read. Indexes behind a constraint, the only index of a foreign key and redundant ones are skipped, tables under 50 rows too (`tiny-table-rows`) unless the index takes 1 MB or more, and nothing is reported while the counters are under 7 days old. Read replicas keep their own counters: check them first. Says how much space dropping it frees. | `DROP INDEX CONCURRENTLY` |
 | `circular-dependency` | 🟡 low | Tables reference each other in a cycle; inserts, deletes and restores need care. | — |
 | `unread-table` | 🟡 low / 🔵 info | PostgreSQL: table never read since the statistics were last reset. **Low** if it holds rows nobody reads or writes, **info** if it's only written (expected for audit logs and outboxes). Same 7-day minimum. Mentions the table's size. | — |
 | `unread-materialized-view` | 🔵 info | PostgreSQL: materialized view never read since the statistics were last reset, while every refresh still recomputes it. Skipped when another view reads it. Same 7-day minimum. Mentions its size. | `DROP MATERIALIZED VIEW`, after checking |
@@ -565,9 +566,9 @@ Ideas where help is very welcome, see [CONTRIBUTING.md](https://github.com/LdevM
   `dbsight baseline` to accept the current findings as known debt, so `--fail-on` only counts new ones; stale
   entries are reported (`--fail-on-stale`, `dbsight baseline --prune`)
 - [ ] **Sharper rules** (from comparing dbsight with a raw-SQL audit of a production database): quieter
-  `fk-without-index` (parent size and activity, audit columns like `*_by`), no `unused-index` on tables too small
-  for any index to be used, one fix instead of two contradictory ones when an unused partial index leads with the
-  FK columns, a runnable `no-primary-key` fix, and a milder `orphan-table` for isolated tables in active use
+  `fk-without-index` (parent size and activity, audit columns like `*_by`), one fix instead of two
+  contradictory ones when an unused partial index leads with the FK columns, a runnable `no-primary-key` fix, and a
+  milder `orphan-table` for isolated tables in active use
 - [x] **Read-only enforced**: every transaction `READ ONLY` on PostgreSQL (connection poolers drop
   `default_transaction_read_only`), a `READ ONLY` session on MySQL/MariaDB, `PRAGMA query_only` on SQLite; dbsight
   stops if it can't confirm it
@@ -610,7 +611,7 @@ adding a rule takes one function and one test.
 Thanks to everyone who has contributed to dbsight:
 
 - [@flaviomartil](https://github.com/flaviomartil): when tables and indexes were last used, on PostgreSQL 16+ ([#16](https://github.com/LdevM/dbsight/pull/16)); the `matview-without-unique-index` rule ([#15](https://github.com/LdevM/dbsight/pull/15)); runnable `no-primary-key` fixes ([#35](https://github.com/LdevM/dbsight/pull/35))
-- [@Beehtrix](https://github.com/Beehtrix): no `matview-without-unique-index` on views nobody reads ([#40](https://github.com/LdevM/dbsight/pull/40))
+- [@Beehtrix](https://github.com/Beehtrix): no `matview-without-unique-index` on views nobody reads ([#40](https://github.com/LdevM/dbsight/pull/40)); no `unused-index` on tiny tables ([#41](https://github.com/LdevM/dbsight/pull/41))
 
 ## License
 

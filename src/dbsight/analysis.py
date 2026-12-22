@@ -34,6 +34,7 @@ class Thresholds:
     hub_min_degree: int = 8  # hub-table: at least this many relationships
     min_stats_days: int = 7  # usage counters younger than this say too little to call anything unused
     small_table_rows: int = 1000  # fk-without-index drops to low below this many rows
+    tiny_table_rows: int = 50  # unused-index skips smaller tables, unless the index is bloated
     isolated_cluster_min_tables: int = 2  # isolated-cluster: islands at least this big
 
 
@@ -789,6 +790,10 @@ def _stats_window(ctx: Context) -> str | None:
     return f"in the {days:,.0f} days since statistics were last reset"
 
 
+# So few rows need a few pages at most: an index this big on a tiny table is bloat worth reporting.
+_BLOATED_INDEX_BYTES = 1024 * 1024
+
+
 def rule_unused_index(ctx: Context) -> Iterable[Finding]:
     """Indexes the database never scanned (PostgreSQL ``pg_stat_user_indexes``).
     Indexes that back a constraint carry no scan count, so they never show up here;
@@ -800,9 +805,13 @@ def rule_unused_index(ctx: Context) -> Iterable[Finding]:
     for t in ctx.schema.tables:
         if not t.reads:
             continue
+        # Too few rows for the planner to ever pick an index: "never used" says nothing.
+        tiny = t.row_count is not None and t.row_count < ctx.thresholds.tiny_table_rows
         redundant = {name for name, *_ in _redundant_indexes(t)}
         for ix in t.indexes:
             if ix.scans != 0 or ix.unique or not ix.name or ix.name in redundant:
+                continue
+            if tiny and (ix.size_bytes or 0) < _BLOATED_INDEX_BYTES:
                 continue
             if any(_covered(fk.columns, t) and not _covered(fk.columns, t, without=ix)
                    for fk in t.foreign_keys):
