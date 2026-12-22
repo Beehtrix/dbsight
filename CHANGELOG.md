@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- `matview-without-unique-index` skips materialized views that nobody reads: `unread-materialized-view` already
+  suggests dropping them, so an index to refresh them would contradict it (#39). Thanks @Beehtrix (#40).
+
 ## [0.4.0] - 2026-12-13
 
 ### Added

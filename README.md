@@ -379,7 +379,7 @@ company allows (some assistants keep conversations for training unless you opt o
 | `circular-dependency` | 🟡 low | Tables reference each other in a cycle; inserts, deletes and restores need care. | — |
 | `unread-table` | 🟡 low / 🔵 info | PostgreSQL: table never read since the statistics were last reset. **Low** if it holds rows nobody reads or writes, **info** if it's only written (expected for audit logs and outboxes). Same 7-day minimum. Mentions the table's size. | — |
 | `unread-materialized-view` | 🔵 info | PostgreSQL: materialized view never read since the statistics were last reset, while every refresh still recomputes it. Skipped when another view reads it. Same 7-day minimum. Mentions its size. | `DROP MATERIALIZED VIEW`, after checking |
-| `matview-without-unique-index` | 🟡 low | PostgreSQL: materialized view without a unique index over plain columns covering all rows. `REFRESH MATERIALIZED VIEW CONCURRENTLY` is impossible, so every refresh takes an `ACCESS EXCLUSIVE` lock and blocks reads. Partial and expression indexes don't count. | `CREATE UNIQUE INDEX` |
+| `matview-without-unique-index` | 🟡 low | PostgreSQL: materialized view without a unique index over plain columns covering all rows. `REFRESH MATERIALIZED VIEW CONCURRENTLY` is impossible, so every refresh takes an `ACCESS EXCLUSIVE` lock and blocks reads. Partial and expression indexes don't count. Views that nobody reads are left to `unread-materialized-view`. | `CREATE UNIQUE INDEX` |
 | `wide-table` | 🟡 low | More than 40 columns. Heavier rows and cache pages. | Split into a 1:1 table |
 | `isolated-cluster` | 🔵 info | Group of tables connected to each other but not to the main model. | — |
 | `hub-table` | 🔵 info | Table with 8+ relations. Its performance and locks affect everything. | — |
@@ -610,6 +610,7 @@ adding a rule takes one function and one test.
 Thanks to everyone who has contributed to dbsight:
 
 - [@flaviomartil](https://github.com/flaviomartil): when tables and indexes were last used, on PostgreSQL 16+ ([#16](https://github.com/LdevM/dbsight/pull/16)); the `matview-without-unique-index` rule ([#15](https://github.com/LdevM/dbsight/pull/15)); runnable `no-primary-key` fixes ([#35](https://github.com/LdevM/dbsight/pull/35))
+- [@Beehtrix](https://github.com/Beehtrix): no `matview-without-unique-index` on views nobody reads ([#40](https://github.com/LdevM/dbsight/pull/40))
 
 ## License
 

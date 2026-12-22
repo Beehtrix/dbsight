@@ -387,7 +387,7 @@ O texto gerado é em inglês, porque é lido pelo assistente, não por pessoas.
 | `circular-dependency` | 🟡 baixa | Tabelas que se referenciam em ciclo; insert, delete e restore exigem cuidado. | — |
 | `unread-table` | 🟡 baixa / 🔵 info | PostgreSQL: tabela nunca lida desde o último reset das estatísticas. **Baixa** se tem linhas que ninguém lê nem escreve, **info** se só recebe escritas (o esperado para logs de auditoria e outboxes). Mesmo mínimo de 7 dias. Informa o tamanho da tabela. | — |
 | `unread-materialized-view` | 🔵 info | PostgreSQL: materialized view nunca lida desde o último reset das estatísticas, enquanto cada refresh continua recalculando ela. Ignorada quando outra view a lê. Mesmo mínimo de 7 dias. Informa o tamanho. | `DROP MATERIALIZED VIEW`, depois de conferir |
-| `matview-without-unique-index` | 🟡 baixa | PostgreSQL: materialized view sem índice único sobre colunas simples cobrindo todas as linhas. `REFRESH MATERIALIZED VIEW CONCURRENTLY` é impossível, então todo refresh toma um lock `ACCESS EXCLUSIVE` e bloqueia leituras. Índices parciais e de expressão não contam. | `CREATE UNIQUE INDEX` |
+| `matview-without-unique-index` | 🟡 baixa | PostgreSQL: materialized view sem índice único sobre colunas simples cobrindo todas as linhas. `REFRESH MATERIALIZED VIEW CONCURRENTLY` é impossível, então todo refresh toma um lock `ACCESS EXCLUSIVE` e bloqueia leituras. Índices parciais e de expressão não contam. Views que ninguém lê ficam com a `unread-materialized-view`. | `CREATE UNIQUE INDEX` |
 | `wide-table` | 🟡 baixa | Mais de 40 colunas. Linhas e páginas de cache mais pesadas. | Separar numa tabela 1:1 |
 | `isolated-cluster` | 🔵 info | Grupo de tabelas ligadas entre si mas não ao modelo principal. | — |
 | `hub-table` | 🔵 info | Tabela com 8+ relações. A performance e os locks dela afetam tudo. | — |
@@ -623,6 +623,7 @@ para outros bancos, melhorias na interface, traduções, documentação. Comece 
 Obrigado a todos que já contribuíram com o dbsight:
 
 - [@flaviomartil](https://github.com/flaviomartil): quando tabelas e índices foram usados pela última vez, no PostgreSQL 16+ ([#16](https://github.com/LdevM/dbsight/pull/16)); a regra `matview-without-unique-index` ([#15](https://github.com/LdevM/dbsight/pull/15)); correções executáveis no `no-primary-key` ([#35](https://github.com/LdevM/dbsight/pull/35))
+- [@Beehtrix](https://github.com/Beehtrix): sem `matview-without-unique-index` em views que ninguém lê ([#40](https://github.com/LdevM/dbsight/pull/40))
 
 ## Licença
 
