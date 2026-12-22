@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- `matview-without-unique-index` skips materialized views that nobody reads: `unread-materialized-view` already
+  suggests dropping them, so an index to refresh them would contradict it (#39). Thanks @Beehtrix (#40).
+- `unused-index` skips tables under 50 rows, where the planner reads the whole table instead of using an index. The
+  limit is the new `tiny-table-rows` threshold; tables without a row count are still reported (#26).
+  Thanks @Beehtrix (#41).
+
 ## [0.4.0] - 2026-12-13
 
 ### Added
