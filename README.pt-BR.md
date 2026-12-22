@@ -578,9 +578,8 @@ Ideias onde ajuda é muito bem-vinda, veja o [CONTRIBUTING.md](https://github.co
   entradas obsoletas são avisadas (`--fail-on-stale`, `dbsight baseline --prune`)
 - [ ] **Regras mais precisas** (da comparação do dbsight com uma auditoria em SQL puro de um banco de
   produção): `fk-without-index` menos ruidoso (tamanho e atividade da tabela pai, colunas de auditoria como `*_by`),
-  uma correção em vez de duas
-  contraditórias quando um índice parcial não usado começa pelas colunas da FK, uma correção de `no-primary-key`
-  que roda de verdade, e um `orphan-table` mais brando para tabelas isoladas em uso ativo
+  uma correção em vez de duas contraditórias quando um índice parcial não usado começa pelas colunas da FK, uma
+  correção de `no-primary-key` que roda de verdade, e um `orphan-table` mais brando para tabelas isoladas em uso ativo
 - [x] **Somente leitura garantido**: toda transação `READ ONLY` no PostgreSQL (os poolers de conexão descartam
   `default_transaction_read_only`), sessão `READ ONLY` no MySQL/MariaDB, `PRAGMA query_only` no SQLite; o dbsight
   para se não consegue confirmar
